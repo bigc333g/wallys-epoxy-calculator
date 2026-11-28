@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f172a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Epoxy Calc">
+<title>Wally's Epoxy Material Calculator</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #ffffff; --fg: #0f172a; --muted: #64748b; --line: #e2e8f0;
+    --accent: #0e7c66; --accent-soft: #e3f4ef; --warn-bg: #fff7e6; --warn-line: #f3c76b;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0b1120; --card: #131c2e; --fg: #e5e9f0; --muted: #94a3b8; --line: #24314a;
+            --accent: #34d3a8; --accent-soft: #123a33; --warn-bg: #2b2210; --warn-line: #8a6a1f; }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--fg);
+    font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  body { padding: env(safe-area-inset-top) 0 calc(24px + env(safe-area-inset-bottom)); }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 14px; }
+  h1 { font-size: 1.25rem; margin: 6px 0 2px; }
+  .sub { color: var(--muted); font-size: .85rem; margin: 0 0 12px; }
+  .tabs { display: flex; gap: 6px; overflow-x: auto; position: sticky; top: 0; z-index: 5;
+    background: var(--bg); padding: 8px 0; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab { flex: 0 0 auto; border: 1px solid var(--line); background: var(--card); color: var(--fg);
+    padding: 9px 14px; border-radius: 999px; font-size: .95rem; font-weight: 600; }
+  .tab[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+  @media (prefers-color-scheme: dark) { .tab[aria-selected="true"] { color: #062b23; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin: 10px 0; }
+  .field { margin: 0 0 14px; }
+  .field label { display: flex; justify-content: space-between; font-weight: 600; font-size: .92rem; margin-bottom: 6px; }
+  .field label output { color: var(--accent); font-variant-numeric: tabular-nums; }
+  .area-row { display: flex; gap: 8px; align-items: center; }
+  .area-row input[type=number] { width: 110px; font-size: 1.1rem; padding: 8px 10px; border-radius: 10px;
+    border: 1px solid var(--line); background: var(--bg); color: var(--fg); }
+  input[type=range] { width: 100%; accent-color: var(--accent); height: 28px; }
+  .seg { display: flex; gap: 6px; }
+  .seg button { flex: 1 1 0; min-width: 0; border: 1px solid var(--line); background: var(--bg); color: var(--fg);
+    padding: 9px 4px; border-radius: 10px; font-size: .9rem; line-height: 1.2; }
+  .seg button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--fg); font-weight: 700; }
+  .results { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .res { background: var(--bg); border-radius: 12px; padding: 10px 12px; }
+  .res .v { font-size: 1.5rem; font-weight: 750; font-variant-numeric: tabular-nums; }
+  .res .l { font-size: .8rem; color: var(--muted); }
+  .res.total { grid-column: 1 / -1; background: var(--accent-soft); }
+  .res.total .v { font-size: 1.8rem; }
+  .note { font-size: .85rem; color: var(--muted); }
+  .note b { color: var(--fg); }
+  .links a { display: block; padding: 10px 0; border-top: 1px solid var(--line); color: var(--accent); text-decoration: none; font-size: .92rem; }
+  .links a:first-child { border-top: 0; }
+  .links small { display: block; color: var(--muted); }
+  .warn { background: var(--warn-bg); border: 1px solid var(--warn-line); border-radius: 12px; padding: 12px; font-size: .85rem; }
+  .btn { width: 100%; border: 0; background: var(--accent); color: #fff; padding: 12px; border-radius: 12px; font-size: 1rem; font-weight: 700; margin-top: 10px; }
+  @media (prefers-color-scheme: dark) { .btn { color: #062b23; } }
+  table { width: 100%; border-collapse: collapse; font-size: .82rem; }
+  td, th { text-align: left; padding: 7px 4px; border-top: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  details summary { font-weight: 700; cursor: pointer; }
+  .tag { display: inline-block; font-size: .72rem; padding: 1px 7px; border-radius: 999px; background: var(--bg); border: 1px solid var(--line); }
+  .hidden { display: none; }
+  .foot { text-align: center; font-size: .75rem; color: var(--muted); margin-top: 18px; }
+</style>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+</head>
+<body>
+<div class="wrap">
+  <h1>Epoxy material calculator</h1>
+  <p class="sub">Wally's · v2 · XPS training, Proposed, not a Wally's SOP · list prices as of 2026-11-28 · works offline · add to Home Screen from Safari's Share menu</p>
+
+  <div class="card">
+    <div class="field">
+      <label for="area">Floor area <output id="areaOut"></output></label>
+      <div class="area-row">
+        <input id="areaNum" type="number" inputmode="numeric" min="50" max="10000" step="10" value="450" aria-label="Floor area in square feet">
+        <span class="note">sq ft</span>
+      </div>
+      <input id="area" type="range" min="100" max="3000" step="10" value="450" aria-label="Floor area slider">
+    </div>
+    <div class="field" style="margin-bottom:0">
+      <label>Discount off list <output id="discOut"></output></label>
+      <div class="seg" data-key="disc">
+        <button data-v="0" aria-pressed="true">0%</button><button data-v="10">10%</button>
+        <button data-v="15">15%</button><button data-v="20">20%</button><button data-v="25">25%</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" data-tab="flake" aria-selected="true">Flake</button>
+    <button class="tab" role="tab" data-tab="solid" aria-selected="false">Solid color</button>
+    <button class="tab" role="tab" data-tab="metallic" aria-selected="false">Metallic</button>
+    <button class="tab" role="tab" data-tab="quartz" aria-selected="false">Quartz</button>
+    <button class="tab" role="tab" data-tab="addons" aria-selected="false">Add-ons</button>
+    <button class="tab" role="tab" data-tab="rates" aria-selected="false">Rates &amp; links</button>
+  </div>
+
+  <!-- FLAKE -->
+  <section data-panel="flake">
+    <div class="card">
+      <div class="field"><label>Flake size (40 lb carton)</label>
+        <div class="seg" data-key="flakeRate">
+          <button data-v="200" aria-pressed="true">1/4 in · 200 sf</button>
+          <button data-v="160">1/8 in · 160 sf</button>
+          <button data-v="120">1/16 or hybrid · 120 sf</button>
+        </div></div>
+      <div class="field"><label>Poly top coats</label>
+        <div class="seg" data-key="polyCoats"><button data-v="1" aria-pressed="true">1 coat</button><button data-v="2">2 coats</button></div></div>
+      <div class="field"><label>Extra flake</label>
+        <div class="seg" data-key="flakeExtra"><button data-v="0" aria-pressed="true">0%</button><button data-v="5">5%</button><button data-v="10">10%</button><button data-v="15">15%</button><button data-v="20">20%</button></div></div>
+      <div class="field" style="margin-bottom:0"><label>Epoxy primer coat</label>
+        <div class="seg" data-key="flakePrimer"><button data-v="0" aria-pressed="true">No</button><button data-v="1">Yes</button></div></div>
+    </div>
+    <div class="card"><div class="results" id="flakeRes"></div><button class="btn" data-share="flake">Share order list</button></div>
+    <div class="card note">Epoxy base 1 coat at 150 sf/gal (450 sf per kit). Flake broadcast to rejection. SC Poly top coat over flake at 120 sf/gal (240 sf per kit per coat). Up to 20% extra flake is the LATICRETE chip sheet's allowance for broadcasting into epoxy. Pigment: one 1 L bottle per epoxy kit.</div>
+    <div class="card links" data-links="ectr,flake,poly,solidpig"></div>
+  </section>
+
+  <!-- SOLID -->
+  <section data-panel="solid" class="hidden">
+    <div class="card">
+      <div class="field"><label>Water based primer</label>
+        <div class="seg" data-key="solidPrimer"><button data-v="0" aria-pressed="true">No</button><button data-v="1">Yes</button></div></div>
+      <div class="field" style="margin-bottom:0"><label>T200 top coats</label>
+        <div class="seg" data-key="solidT200"><button data-v="0">None</button><button data-v="1" aria-pressed="true">1 coat</button><button data-v="2">2 coats</button></div></div>
+    </div>
+    <div class="card"><div class="results" id="solidRes"></div><button class="btn" data-share="solid">Share order list</button></div>
+    <div class="card note">Maple Syrup page: <b>2 coats at 100 sf/gal, 300 sf per kit</b> (the kit figure is one coat), so coats are fixed at 2. Pigment: one 1 L per kit. WECTGF prime coat 200 sf/gal (600 per kit, low end of 200-300). T200 400 sf/gal (low end of 400-600). Poly top coat over a solid floor is not offered yet: the poly page's solid color row is unclear (question for Brandon).</div>
+    <div class="card links" data-links="ectr,solidpig,wect,t200"></div>
+  </section>
+
+  <!-- METALLIC -->
+  <section data-panel="metallic" class="hidden">
+    <div class="card">
+      <div class="field"><label>Epoxy primer coat</label>
+        <div class="seg" data-key="metPrimer"><button data-v="0">No</button><button data-v="1" aria-pressed="true">Yes</button></div></div>
+      <div class="field" style="margin-bottom:0"><label>T200 top coats</label>
+        <div class="seg" data-key="metT200"><button data-v="0">None</button><button data-v="1" aria-pressed="true">1 coat</button><button data-v="2">2 coats</button></div></div>
+    </div>
+    <div class="card"><div class="results" id="metRes"></div><button class="btn" data-share="metallic">Share order list</button></div>
+    <div class="card note">Maple Syrup page: <b>base 100 sf/gal (300 per kit), decorative 30-40 sf/gal (90-120 per kit), 30 used</b>. Epoxy kits are pooled across primer, base and decorative coats. Metallic pigment: one 1 L per decorative kit. Base color pigment: one 1 L per base kit. The 300 sf/gal epoxy primer rate is from the class workbook; the product page prints no primer row.</div>
+    <div class="card links" data-links="ectr,solidpig,metpig,t200"></div>
+  </section>
+
+  <!-- QUARTZ -->
+  <section data-panel="quartz" class="hidden">
+    <div class="card">
+      <div class="field"><label>Broadcast</label>
+        <div class="seg" data-key="qBroad"><button data-v="1">Single</button><button data-v="2" aria-pressed="true">Double</button></div></div>
+      <div class="field"><label>Extra quartz for waste</label>
+        <div class="seg" data-key="qWaste"><button data-v="0" aria-pressed="true">0%</button><button data-v="5">5%</button><button data-v="10">10%</button></div></div>
+      <div class="field" style="margin-bottom:0"><label>Epoxy primer coat</label>
+        <div class="seg" data-key="qPrimer"><button data-v="0" aria-pressed="true">No</button><button data-v="1">Yes</button></div></div>
+    </div>
+    <div class="card"><div class="results" id="qRes"></div><button class="btn" data-share="quartz">Share order list</button></div>
+    <div class="card note">Quartz bags (LATICRETE SPARTACOTE sheet DS-87.2, in epoxy): single 100 sf, double 50 sf per 50 lb bag, up to 10% extra for waste. The store pages print no coverage. Double build = pigmented broadcast + second broadcast + grout + top coat at 100 sf/gal each. <span class="tag">Derived</span> The Maple Syrup page has no quartz row, so 100 sf/gal is derived. The single build drops the second broadcast coat, also derived.</div>
+    <div class="card links" data-links="ectr,sparta,warm,cool,solidpig,ds87"></div>
+  </section>
+
+  <!-- ADD-ONS -->
+  <section data-panel="addons" class="hidden">
+    <div class="card"><div class="results" id="addRes"></div></div>
+    <div class="card note">Moisture barrier: the Maple Syrup data sheet needs slab moisture below 4%, so the barrier is for a Tramex CME5 reading of 4% or more. Glitter: 2 lb per gallon of Part A, weighed (shown for a flake base coat). No source prints a coverage rate for a glitter coat.</div>
+    <div class="card links" data-links="mvb,glit"></div>
+  </section>
+
+  <!-- RATES -->
+  <section data-panel="rates" class="hidden">
+    <div class="card links" data-links="ectr,poly,flake,solidpig,metpig,t200,wect,sparta,warm,cool,mvb,glit,ds87"></div>
+    <div class="card">
+      <details open><summary>Rates used (low end of each range), checked 2026-11-28</summary>
+      <table>
+        <tr><th>Product</th><th>Rate</th><th>Source</th></tr>
+        <tr><td>Maple Syrup epoxy</td><td>Flake base 150 · solid 2 coats @ 100 · metallic base 100, decorative 30</td><td>Product page</td></tr>
+        <tr><td>Maple Syrup, quartz coats</td><td>100 sf/gal per coat</td><td>Derived (no quartz row)</td></tr>
+        <tr><td>Maple Syrup, primer</td><td>300 sf/gal, up to 10% xylene</td><td>Class workbook</td></tr>
+        <tr><td>SC Poly</td><td>Top coat over flake 120 sf/gal</td><td>Product page</td></tr>
+        <tr><td>Rockhard T200</td><td>400 sf/gal per coat</td><td>Product page</td></tr>
+        <tr><td>WECTGF primer</td><td>200 sf/gal, 600 per kit</td><td>Product page</td></tr>
+        <tr><td>Solid / metallic pigment</td><td>1 L per 3 gal kit</td><td>Product pages</td></tr>
+        <tr><td>Torginol flake</td><td>200 / 160 / 120 sf per 40 lb</td><td>Torginol data sheets</td></tr>
+        <tr><td>Quartz in epoxy</td><td>Single 100, double 50 sf per 50 lb</td><td>LATICRETE DS-87.2</td></tr>
+        <tr><td>MVB moisture barrier</td><td>100 sf/gal, 300 per kit</td><td>Product page</td></tr>
+      </table></details>
+    </div>
+  </section>
+
+  <div class="warn">Not in the totals: waste on liquids (no confirmed factor), acetone, rollers, squeegees, crack filler, freight and tax. Prices are list as of 2026-11-28; check the cart before counting on a sale. Kits, cartons and bags are rounded up to whole units. Sizing advice, not an order.</div>
+  <p class="foot">Wally's Home Services · built from the Wally's memory vault epoxy pages · v2, 2026-11-28</p>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var PRICE = { ectr: 140, poly: 275, flake: 155, solidpig: 40, metpig: 50, t200: 159, wect: 275, quartz: 48, mvb: 200 };
+  var B = "https://xtremepolishingsystems.com/products/";
+  var LINKS = {
+    ectr: ["Clear Garage Floor Epoxy Kit - Maple Syrup 3 Gal. Kit", "MOL-ECTR3GKIT · $140 list", B + "xps-ectr-3g-kit"],
+    poly: ["Slow Cure Polyaspartic Floor Coatings - XPS SC Poly 2 Gal. Kit", "XPS-POLYSC-KIT · $275 list", B + "xps-slow-cure-polyaspartic-kit"],
+    flake: ["Epoxy Floor Polymer Flakes - Torginol Collection", "40 lb carton · $155 F- colors, $138 FB- colors", B + "epoxy-floor-polymer-flakes-torginol-collection"],
+    solidpig: ["Best Pigment for Epoxy Resin - Solid Epoxy Pigments", "CB305-1LTR Medium Gray 1 L · $40 list (colors vary)", B + "epoxy-color-pigments"],
+    metpig: ["Metallic Liquid Epoxy Pigments", "CM101-1LTR 1 L · $50 list", B + "metallic-epoxy-liquid-pigments"],
+    t200: ["Sealer For Concrete - Rockhard T200 1 Gal.", "ROCKHARD-T2001G · $159 list", B + "rockhard-clear-coat-t200"],
+    wect: ["Water Based Epoxy Floor Coating - XPS WECTGF 3 Gal. Kit", "CTM-WECTGFGLOSS · $275 list", B + "water-based-epoxy-flooring-kit"],
+    sparta: ["Quartz Epoxy Sand - SPARTACOTE Blended Quartz", "50 lb bag · $48 list (priced in the calculator)", B + "spartacote-quartz-sand-epoxy"],
+    warm: ["Quartz Epoxy Flooring - Warm Collection", "Torginol quartz, 50 lb bag · $48 list", B + "epoxy-quartz-warm-collection"],
+    cool: ["Epoxy Floor Quartz Sand - Cool Collection", "Torginol quartz, 50 lb bag · $48 list", B + "epoxy-quartz-cool-collection"],
+    mvb: ["Concrete Moisture Barrier - XPS MVB RC 3 Gal. Kit", "XPS-MVB3GKIT · $200 list", B + "xps-mvb"],
+    glit: ["Epoxy Glitter Flake - Torginol Flake", "XPS-G1010 and others · $40 list", B + "torginol-epoxy-glitter-flake"],
+    ds87: ["SPARTACOTE Blended Quartz data sheet DS-87.2", "Source of the quartz bag rates (PDF)", "https://cdn.shopify.com/s/files/1/0552/2584/3735/files/DS-87-2.pdf"]
+  };
+  var S = { area: 450, disc: 0, flakeRate: 200, polyCoats: 1, flakeExtra: 0, flakePrimer: 0,
+            solidPrimer: 0, solidT200: 1, metPrimer: 1, metT200: 1, qBroad: 2, qWaste: 0, qPrimer: 0 };
+  var KEY = "wallys-epoxy-calc-v2";
+  try { var saved = JSON.parse(localStorage.getItem(KEY) || "null"); if (saved) for (var k in saved) if (k in S) S[k] = saved[k]; } catch (e) {}
+
+  // Round up to whole units; the tiny tolerance stops float noise (e.g. 11.0000001) adding a unit.
+  function up(x) { return x <= 0 ? 0 : Math.ceil(x - 1e-9); }
+  function money(x) { return "$" + Math.round(x).toLocaleString("en-US"); }
+  function off(x) { return x * (100 - S.disc) / 100; }
+
+  function calc() {
+    var a = S.area, r = {};
+    // Flake
+    var fk = up(a * (2 + S.flakePrimer) / 900), fc = up(a * (100 + S.flakeExtra) / (100 * S.flakeRate)),
+        fp = up(a * S.polyCoats / 240), fg = up(a / 450);
+    var fcost = off(fk * PRICE.ectr + fc * PRICE.flake + fp * PRICE.poly + fg * PRICE.solidpig);
+    r.flake = { items: [["Epoxy kits (Maple Syrup 3 gal)", fk], ["Flake cartons (40 lb)", fc], ["SC Poly kits (2 gal)", fp], ["1 L pigment bottles", fg]], cost: fcost };
+    // Solid color
+    var sk = up(a * 2 / 300), sp = up(a * S.solidPrimer / 600), st = up(a * S.solidT200 / 400);
+    var scost = off(sk * PRICE.ectr + sk * PRICE.solidpig + sp * PRICE.wect + st * PRICE.t200);
+    r.solid = { items: [["Epoxy kits (2 coats)", sk], ["1 L pigment bottles", sk], ["WECTGF primer kits", sp], ["T200 gallons", st]], cost: scost };
+    // Metallic
+    var mk = up(a * (S.metPrimer + 13) / 900), mb = up(a / 300), mm = up(a / 90), mt = up(a * S.metT200 / 400);
+    var mcost = off(mk * PRICE.ectr + mb * PRICE.solidpig + mm * PRICE.metpig + mt * PRICE.t200);
+    r.metallic = { items: [["Epoxy kits (all coats)", mk], ["Base color 1 L bottles", mb], ["Metallic 1 L bottles", mm], ["T200 gallons", mt]], cost: mcost };
+    // Quartz
+    var qg = a * (3 * S.qBroad + 6 + S.qPrimer) / 300, qk = up(a * (3 * S.qBroad + 6 + S.qPrimer) / 900),
+        qb = up(a * (100 + S.qWaste) * S.qBroad / 10000), qp = up(a / 300);
+    var qcost = off(qk * PRICE.ectr + qb * PRICE.quartz + qp * PRICE.solidpig);
+    r.quartz = { items: [["Epoxy kits (Maple Syrup 3 gal)", qk], ["Quartz bags (50 lb)", qb], ["1 L pigment bottles", qp], ["Epoxy gallons", Math.round(qg * 10) / 10]], cost: qcost };
+    // Add-ons
+    var mv = up(a / 300);
+    r.addons = { items: [["MVB moisture barrier kits", mv], ["MVB cost", money(off(mv * PRICE.mvb))], ["Glitter for a flake base (lb)", Math.round(2 * (a / 150) * 2 / 3 * 10) / 10]], cost: null };
+    return r;
+  }
+
+  // innerHTML below only ever receives the fixed labels and links in this file plus computed numbers; no user text, so no XSS path.
+  function render() {
+    var r = calc(), a = S.area;
+    document.getElementById("areaOut").textContent = a.toLocaleString("en-US") + " sf";
+    document.getElementById("discOut").textContent = S.disc + "%";
+    [["flake", "flakeRes"], ["solid", "solidRes"], ["metallic", "metRes"], ["quartz", "qRes"], ["addons", "addRes"]].forEach(function (p) {
+      var d = r[p[0]], h = "";
+      d.items.forEach(function (it) { h += '<div class="res"><div class="v">' + it[1] + '</div><div class="l">' + it[0] + "</div></div>"; });
+      if (d.cost !== null) {
+        h += '<div class="res total"><div class="v">' + money(d.cost) + '</div><div class="l">Material cost at list' + (S.disc ? " less " + S.disc + "%" : "") +
+             " · $" + (d.cost / a).toFixed(2) + " per sf</div></div>";
+      }
+      document.getElementById(p[1]).innerHTML = h;
+    });
+    document.querySelectorAll(".seg").forEach(function (seg) {
+      var key = seg.getAttribute("data-key");
+      seg.querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", String(Number(b.getAttribute("data-v")) === S[key])); });
+    });
+    try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
+  }
+
+  function setArea(v) {
+    v = Math.max(50, Math.min(10000, Math.round(Number(v) || 0)));
+    S.area = v;
+    document.getElementById("areaNum").value = v;
+    document.getElementById("area").value = Math.min(3000, Math.max(100, v));
+    render();
+  }
+
+  document.getElementById("area").addEventListener("input", function (e) { setArea(e.target.value); });
+  document.getElementById("areaNum").addEventListener("change", function (e) { setArea(e.target.value); });
+  document.querySelectorAll(".seg").forEach(function (seg) {
+    seg.addEventListener("click", function (e) {
+      var b = e.target.closest("button"); if (!b) return;
+      S[seg.getAttribute("data-key")] = Number(b.getAttribute("data-v")); render();
+    });
+  });
+  document.querySelectorAll(".tab").forEach(function (t) {
+    t.addEventListener("click", function () {
+      var name = t.getAttribute("data-tab");
+      document.querySelectorAll(".tab").forEach(function (x) { x.setAttribute("aria-selected", String(x === t)); });
+      document.querySelectorAll("[data-panel]").forEach(function (p) { p.classList.toggle("hidden", p.getAttribute("data-panel") !== name); });
+    });
+  });
+  document.querySelectorAll("[data-links]").forEach(function (box) {
+    box.innerHTML = box.getAttribute("data-links").split(",").map(function (k) {
+      var l = LINKS[k];
+      return '<a href="' + l[2] + '" target="_blank" rel="noopener">' + l[0] + "<small>" + l[1] + "</small></a>";
+    }).join("");
+  });
+  var NAMES = { flake: "Flake", solid: "Solid color", metallic: "Metallic", quartz: "Quartz" };
+  document.querySelectorAll("[data-share]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var sys = btn.getAttribute("data-share"), d = calc()[sys];
+      var text = "Wally's epoxy order - " + NAMES[sys] + ", " + S.area + " sf\n" +
+        d.items.map(function (it) { return "- " + it[0] + ": " + it[1]; }).join("\n") +
+        "\nMaterial at list" + (S.disc ? " less " + S.disc + "%" : "") + ": " + money(d.cost) +
+        "\n(XPS list prices as of 2026-11-28; sizing advice, not an order)";
+      if (navigator.share) { navigator.share({ title: "Epoxy order list", text: text }).catch(function () {}); }
+      else if (navigator.clipboard) { navigator.clipboard.writeText(text).then(function () { btn.textContent = "Copied"; setTimeout(function () { btn.textContent = "Share order list"; }, 1500); }); }
+      else { window.prompt("Copy this order list:", text); }
+    });
+  });
+  setArea(S.area);
+  window.__epoxyCalc = { calc: calc, S: S, setArea: setArea };
+})();
+</script>
+<script>
+if ("serviceWorker" in navigator) { window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); }); }
+</script>
+</body>
+</html>
